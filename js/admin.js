@@ -43,8 +43,16 @@
   }
 
   // --- Auth state ---
-  auth.onAuthStateChanged(user => {
+  auth.onAuthStateChanged(async user => {
     if (user) {
+      const isAdmin = await checkAdmin(user.uid);
+      if (!isAdmin) {
+        loginError.textContent = 'No tienes permisos de administrador.';
+        loginError.classList.remove('hidden');
+        auth.signOut();
+        return;
+      }
+      loginError.classList.add('hidden');
       loginSection.classList.add('hidden');
       dashboard.classList.remove('hidden');
       logoutBtn.classList.remove('hidden');
@@ -55,6 +63,15 @@
       logoutBtn.classList.add('hidden');
     }
   });
+
+  async function checkAdmin(uid) {
+    try {
+      const doc = await db.collection('admins').doc(uid).get();
+      return doc.exists;
+    } catch (e) {
+      return false;
+    }
+  }
 
   // --- Login / Logout ---
   window.handleLogin = async function () {

@@ -366,7 +366,14 @@
 
       container.innerHTML = clients.map(c => {
         const card = cardsByClient[c.id];
-        const stampText = card ? `${card.stamps || 0}/${card.stampsRequired}` : '-';
+        let actionHTML;
+        if (card) {
+          const stamps = card.stamps || 0;
+          const max = card.stampsRequired || 10;
+          actionHTML = `<div class="client-stamps">${stamps}/${max}</div>`;
+        } else {
+          actionHTML = `<button class="btn btn-sm btn-primary" onclick="assignCard('${c.id}')">Dar tarjeta</button>`;
+        }
         return `
           <div class="client-row">
             <div class="client-avatar">${c.name.charAt(0).toUpperCase()}</div>
@@ -374,7 +381,7 @@
               <div class="client-name">${c.name}</div>
               <div class="client-phone">${formatPhone(c.phone)}</div>
             </div>
-            <div class="client-stamps">${stampText}</div>
+            ${actionHTML}
           </div>`;
       }).join('');
     } catch (err) {
@@ -584,6 +591,40 @@
       showToast('Error al eliminar', 'error');
     }
   }
+
+  // --- Assign card to client ---
+  window.assignCard = async function (clientId) {
+    try {
+      const promoSnap = await db.collection('promotions')
+        .where('active', '==', true)
+        .limit(1)
+        .get();
+
+      if (promoSnap.empty) {
+        showToast('No hay promociones activas', 'error');
+        return;
+      }
+
+      const promo = promoSnap.docs[0].data();
+      await db.collection('cards').add({
+        clientId: clientId,
+        promotionId: promoSnap.docs[0].id,
+        promotionName: promo.name,
+        stamps: 0,
+        stampsRequired: promo.stampsRequired,
+        reward: promo.reward,
+        icon: promo.icon || '\u{1F964}',
+        status: 'active',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      showToast('Tarjeta asignada', 'success');
+      loadClients();
+    } catch (err) {
+      console.error(err);
+      showToast('Error al asignar tarjeta', 'error');
+    }
+  };
 
   // --- Delete card ---
   async function deleteCard(cardId) {

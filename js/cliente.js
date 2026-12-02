@@ -1,80 +1,268 @@
 // ============================================
-// SENDA REWARD — Client Logic
+// SENDA REWARD — Client Logic (Auth + Dashboard)
 // ============================================
 
 (function () {
-  const phoneInput = document.getElementById('phoneInput');
-  const lookupBtn = document.getElementById('lookupBtn');
-  const lookupError = document.getElementById('lookupError');
-  const lookupSection = document.getElementById('lookupSection');
+  const authSection = document.getElementById('authSection');
   const dashboardSection = document.getElementById('dashboardSection');
+  const loginForm = document.getElementById('loginForm');
+  const registerForm = document.getElementById('registerForm');
+  const resetForm = document.getElementById('resetForm');
   const welcomeMsg = document.getElementById('welcomeMsg');
+  const welcomeEmail = document.getElementById('welcomeEmail');
   const cardsContainer = document.getElementById('cardsContainer');
   const rewardsContainer = document.getElementById('rewardsContainer');
+  const profileBtn = document.getElementById('profileBtn');
+  const profileInitial = document.getElementById('profileInitial');
   const demoBanner = document.getElementById('demoBanner');
 
   let unsubscribeCards = null;
   let unsubscribeRewards = null;
+  let currentClient = null;
 
+  // --- Demo mode ---
   if (!IS_CONFIGURED) {
     demoBanner.classList.remove('hidden');
+    authSection.classList.add('hidden');
+    dashboardSection.classList.remove('hidden');
+    profileBtn.classList.remove('hidden');
+    profileInitial.textContent = 'M';
+    welcomeMsg.textContent = 'Hola, Maria Garcia!';
+    welcomeEmail.textContent = 'maria@ejemplo.com';
+    renderCards(DEMO.cards);
+    renderRewards(DEMO.rewards);
+    return;
   }
 
-  lookupBtn.addEventListener('click', handleLookup);
-  phoneInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleLookup(); });
+  // --- Auth state listener ---
+  auth.onAuthStateChanged(async user => {
+    if (user) {
+      await loadClientProfile(user);
+    } else {
+      showAuth();
+    }
+  });
 
-  async function handleLookup() {
-    const raw = phoneInput.value.trim();
-    if (!raw) return showError('Ingresa tu numero de telefono');
+  // --- Form navigation ---
+  window.showLoginForm = function () {
+    loginForm.classList.remove('hidden');
+    registerForm.classList.add('hidden');
+    resetForm.classList.add('hidden');
+    clearErrors();
+  };
 
-    const phone = normalizePhone(raw);
-    if (phone.length < 10) return showError('Numero invalido');
+  window.showRegisterForm = function () {
+    loginForm.classList.add('hidden');
+    registerForm.classList.remove('hidden');
+    resetForm.classList.add('hidden');
+    clearErrors();
+  };
 
-    hideError();
-    lookupBtn.disabled = true;
-    lookupBtn.textContent = 'Buscando...';
+  window.showResetForm = function () {
+    loginForm.classList.add('hidden');
+    registerForm.classList.add('hidden');
+    resetForm.classList.remove('hidden');
+    clearErrors();
+  };
+
+  function clearErrors() {
+    document.querySelectorAll('.error-msg, .success-msg').forEach(el => el.classList.add('hidden'));
+  }
+
+  // --- Login ---
+  window.handleClientLogin = async function () {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const errorEl = document.getElementById('loginError');
+
+    if (!email || !password) return showError(errorEl, 'Completa todos los campos');
+
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = true;
+    btn.textContent = 'Entrando...';
+    errorEl.classList.add('hidden');
 
     try {
-      if (!IS_CONFIGURED) {
-        showDashboard(DEMO.client, DEMO.cards, DEMO.rewards);
-        return;
-      }
-
-      const snap = await db.collection('clients').where('phone', '==', phone).get();
-      if (snap.empty) {
-        showError('No encontramos una tarjeta con ese numero. Pide al negocio que te registre.');
-        return;
-      }
-
-      const clientDoc = snap.docs[0];
-      const client = { id: clientDoc.id, ...clientDoc.data() };
-      await loadDashboard(client);
+      await auth.signInWithEmailAndPassword(email, password);
     } catch (err) {
-      console.error(err);
-      showError('Error de conexion. Intenta de nuevo.');
+      showError(errorEl, getAuthError(err.code));
     } finally {
-      lookupBtn.disabled = false;
-      lookupBtn.textContent = 'Buscar';
+      btn.disabled = false;
+      btn.textContent = 'Iniciar sesion';
     }
-  }
+  };
 
-  async function loadDashboard(client) {
+  document.getElementById('loginPassword').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleClientLogin();
+  });
+
+  // --- Register ---
+  window.handleClientRegister = async function () {
+    const name = document.getElementById('regName').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const phone = document.getElementById('regPhone').value.trim();
+    const password = document.getElementById('regPassword').value;
+    const errorEl = document.getElementById('registerError');
+
+    if (!name || !email || !phone || !password) return showError(errorEl, 'Completa todos los campos');
+    if (password.length < 6) return showError(errorEl, 'La contrasena debe tener al menos 6 caracteres');
+
+    const normalizedPhone = normalizePhone(phone);
+    if (normalizedPhone.length < 10) return showError(errorEl, 'Numero de telefono invalido');
+
+    errorEl.classList.add('hidden');
+
+    try {
+      const cred = await auth.createUserWithEmailAndPassword(email, password);
+      await cred.user.updateProfile({ displayName: name });
+
+      const existingSnap = await db.collection('clients')
+        .where('phone', '==', normalizedPhone)
+        .get();
+
+      if (!existingSnap.empty) {
+        const docRef = existingSnap.docs[0].ref;
+        await docRef.update({
+          uid: cred.user.uid,
+          email: email,
+          name: name
+        });
+      } else {
+        const clientRef = await db.collection('clients').add({
+          uid: cred.user.uid,
+          name: name,
+          email: email,
+          phone: normalizedPhone,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        const promoSnap = await db.collection('promotions')
+          .where('active', '==', true)
+          .limit(1)
+          .get();
+
+        if (!promoSnap.empty) {
+          const promo = promoSnap.docs[0].data();
+          await db.collection('cards').add({
+            clientId: clientRef.id,
+            promotionId: promoSnap.docs[0].id,
+            promotionName: promo.name,
+            stamps: 0,
+            stampsRequired: promo.stampsRequired,
+            reward: promo.reward,
+            icon: promo.icon || '\u{1F964}',
+            status: 'active',
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        }
+      }
+
+      showToast('Cuenta creada exitosamente!', 'success');
+    } catch (err) {
+      showError(errorEl, getAuthError(err.code));
+    }
+  };
+
+  // --- Password Reset ---
+  window.handlePasswordReset = async function () {
+    const email = document.getElementById('resetEmail').value.trim();
+    const errorEl = document.getElementById('resetError');
+    const successEl = document.getElementById('resetSuccess');
+
+    if (!email) return showError(errorEl, 'Ingresa tu correo electronico');
+
+    errorEl.classList.add('hidden');
+    successEl.classList.add('hidden');
+
+    try {
+      await auth.sendPasswordResetEmail(email);
+      successEl.textContent = 'Correo enviado! Revisa tu bandeja de entrada.';
+      successEl.classList.remove('hidden');
+    } catch (err) {
+      showError(errorEl, getAuthError(err.code));
+    }
+  };
+
+  // --- Logout ---
+  window.handleClientLogout = function () {
     if (unsubscribeCards) unsubscribeCards();
     if (unsubscribeRewards) unsubscribeRewards();
+    unsubscribeCards = null;
+    unsubscribeRewards = null;
+    currentClient = null;
+    auth.signOut();
+    toggleProfileMenu();
+  };
 
-    welcomeMsg.textContent = `Hola, ${client.name}!`;
-    lookupSection.classList.add('hidden');
+  // --- Profile menu ---
+  window.toggleProfileMenu = function () {
+    const menu = document.getElementById('profileMenu');
+    const overlay = document.getElementById('profileOverlay');
+    const isOpen = !menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', isOpen);
+    overlay.classList.toggle('hidden', isOpen);
+  };
+
+  // --- Load profile + dashboard ---
+  async function loadClientProfile(user) {
+    authSection.classList.add('hidden');
     dashboardSection.classList.remove('hidden');
+    profileBtn.classList.remove('hidden');
 
+    const displayName = user.displayName || 'Usuario';
+    const initial = displayName.charAt(0).toUpperCase();
+
+    profileInitial.textContent = initial;
+    welcomeMsg.textContent = `Hola, ${displayName}!`;
+    welcomeEmail.textContent = user.email;
+
+    document.getElementById('menuAvatar').textContent = initial;
+    document.getElementById('menuName').textContent = displayName;
+    document.getElementById('menuEmail').textContent = user.email;
+
+    let clientSnap = await db.collection('clients')
+      .where('uid', '==', user.uid)
+      .get();
+
+    if (clientSnap.empty) {
+      clientSnap = await db.collection('clients')
+        .where('email', '==', user.email)
+        .get();
+
+      if (!clientSnap.empty) {
+        await clientSnap.docs[0].ref.update({ uid: user.uid });
+      }
+    }
+
+    if (clientSnap.empty) {
+      cardsContainer.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">🎴</div>
+          <p>Aun no tienes tarjeta. Visita el negocio para que te registren!</p>
+        </div>`;
+      rewardsContainer.innerHTML = '';
+      return;
+    }
+
+    currentClient = { id: clientSnap.docs[0].id, ...clientSnap.docs[0].data() };
+    subscribeToCards(currentClient.id);
+    subscribeToRewards(currentClient.id);
+  }
+
+  function subscribeToCards(clientId) {
+    if (unsubscribeCards) unsubscribeCards();
     unsubscribeCards = db.collection('cards')
-      .where('clientId', '==', client.id)
+      .where('clientId', '==', clientId)
       .onSnapshot(snap => {
         const cards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderCards(cards);
       });
+  }
 
+  function subscribeToRewards(clientId) {
+    if (unsubscribeRewards) unsubscribeRewards();
     unsubscribeRewards = db.collection('rewards')
-      .where('clientId', '==', client.id)
+      .where('clientId', '==', clientId)
       .orderBy('earnedAt', 'desc')
       .onSnapshot(snap => {
         const rewards = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -82,14 +270,15 @@
       });
   }
 
-  function showDashboard(client, cards, rewards) {
-    welcomeMsg.textContent = `Hola, ${client.name}!`;
-    lookupSection.classList.add('hidden');
-    dashboardSection.classList.remove('hidden');
-    renderCards(cards);
-    renderRewards(rewards);
+  // --- Show auth ---
+  function showAuth() {
+    authSection.classList.remove('hidden');
+    dashboardSection.classList.add('hidden');
+    profileBtn.classList.add('hidden');
+    showLoginForm();
   }
 
+  // --- Render cards ---
   function renderCards(cards) {
     const active = cards.filter(c => c.status === 'active' || c.status === 'completed');
     if (active.length === 0) {
@@ -100,7 +289,6 @@
         </div>`;
       return;
     }
-
     cardsContainer.innerHTML = active.map(card => renderStampCard(card)).join('');
   }
 
@@ -154,6 +342,7 @@
       </div>`;
   }
 
+  // --- Render rewards ---
   function renderRewards(rewards) {
     if (rewards.length === 0) {
       rewardsContainer.innerHTML = `
@@ -182,12 +371,23 @@
     }).join('');
   }
 
-  function showError(msg) {
-    lookupError.textContent = msg;
-    lookupError.classList.remove('hidden');
+  // --- Helpers ---
+  function showError(el, msg) {
+    el.textContent = msg;
+    el.classList.remove('hidden');
   }
 
-  function hideError() {
-    lookupError.classList.add('hidden');
+  function getAuthError(code) {
+    const errors = {
+      'auth/user-not-found': 'No existe una cuenta con ese correo',
+      'auth/wrong-password': 'Contrasena incorrecta',
+      'auth/invalid-email': 'Correo electronico invalido',
+      'auth/invalid-credential': 'Credenciales invalidas',
+      'auth/email-already-in-use': 'Ya existe una cuenta con ese correo',
+      'auth/weak-password': 'La contrasena es muy debil',
+      'auth/too-many-requests': 'Demasiados intentos. Espera un momento.',
+      'auth/network-request-failed': 'Error de conexion. Verifica tu internet.'
+    };
+    return errors[code] || 'Error inesperado. Intenta de nuevo.';
   }
 })();

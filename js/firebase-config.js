@@ -5,12 +5,12 @@
 // Consola: https://console.firebase.google.com
 
 const firebaseConfig = {
-  apiKey: "TU_API_KEY",
-  authDomain: "TU_PROYECTO.firebaseapp.com",
-  projectId: "TU_PROYECTO",
-  storageBucket: "TU_PROYECTO.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000:web:000000000"
+  apiKey: "AIzaSyAHtuioTyvck2nB5EE_rs3tSV_erCPU4dM",
+  authDomain: "senda-reward.firebaseapp.com",
+  projectId: "senda-reward",
+  storageBucket: "senda-reward.firebasestorage.app",
+  messagingSenderId: "220257259066",
+  appId: "1:220257259066:web:d1baf94c1769fba55daf03"
 };
 
 const IS_CONFIGURED = firebaseConfig.apiKey !== "TU_API_KEY";

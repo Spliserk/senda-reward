@@ -75,7 +75,7 @@
     const password = document.getElementById('loginPassword').value;
     const errorEl = document.getElementById('loginError');
 
-    if (!email || !password) return showError(errorEl, 'Completa todos los campos');
+    if (!email || !password) return showError(errorEl, 'Completa todos los campos.');
 
     const btn = document.getElementById('loginBtn');
     btn.disabled = true;
@@ -88,7 +88,7 @@
       showError(errorEl, getAuthError(err.code));
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Iniciar sesion';
+      btn.textContent = 'Iniciar sesión';
     }
   };
 
@@ -104,11 +104,11 @@
     const password = document.getElementById('regPassword').value;
     const errorEl = document.getElementById('registerError');
 
-    if (!name || !email || !phone || !password) return showError(errorEl, 'Completa todos los campos');
-    if (password.length < 6) return showError(errorEl, 'La contrasena debe tener al menos 6 caracteres');
+    if (!name || !email || !phone || !password) return showError(errorEl, 'Completa todos los campos.');
+    if (password.length < 6) return showError(errorEl, 'La contraseña debe tener al menos 6 caracteres.');
 
     const normalizedPhone = normalizePhone(phone);
-    if (normalizedPhone.length < 10) return showError(errorEl, 'Numero de telefono invalido');
+    if (normalizedPhone.length < 10) return showError(errorEl, 'Número de teléfono inválido.');
 
     errorEl.classList.add('hidden');
 
@@ -169,7 +169,7 @@
     const errorEl = document.getElementById('resetError');
     const successEl = document.getElementById('resetSuccess');
 
-    if (!email) return showError(errorEl, 'Ingresa tu correo electronico');
+    if (!email) return showError(errorEl, 'Ingresa tu correo electrónico.');
 
     errorEl.classList.add('hidden');
     successEl.classList.add('hidden');
@@ -238,7 +238,7 @@
       cardsContainer.innerHTML = `
         <div class="empty-state">
           <div class="empty-state-icon">🎴</div>
-          <p>Aun no tienes tarjeta. Visita el negocio para que te registren!</p>
+          <p>Aún no tienes tarjeta. ¡Visita el negocio para que te registren!</p>
         </div>`;
       rewardsContainer.innerHTML = '';
       return;
@@ -380,14 +380,14 @@
   function getAuthError(code) {
     const errors = {
       'auth/user-not-found': 'No existe una cuenta con ese correo',
-      'auth/wrong-password': 'Contrasena incorrecta',
-      'auth/invalid-email': 'Correo electronico invalido',
-      'auth/invalid-credential': 'Credenciales invalidas',
+      'auth/wrong-password': 'Contraseña incorrecta',
+      'auth/invalid-email': 'Correo electrónico inválido',
+      'auth/invalid-credential': 'Credenciales inválidas',
       'auth/email-already-in-use': 'Ya existe una cuenta con ese correo',
-      'auth/weak-password': 'La contrasena es muy debil',
+      'auth/weak-password': 'La contraseña es muy débil',
       'auth/too-many-requests': 'Demasiados intentos. Espera un momento.',
-      'auth/network-request-failed': 'Error de conexion. Verifica tu internet.'
+      'auth/network-request-failed': 'Error de conexión. Verifica tu internet.'
     };
-    return errors[code] || 'Error inesperado. Intenta de nuevo.';
+    return errors[code] || 'Error inesperado. Inténtalo de nuevo.';
   }
 })();

@@ -33,8 +33,8 @@
       <h2>Acceso Administrador</h2>
       <div class="input-group vertical gap-8">
         <input type="email" id="emailInput" class="input" placeholder="correo@ejemplo.com" autocomplete="email">
-        <input type="password" id="passwordInput" class="input" placeholder="Contrasena" autocomplete="current-password">
-        <button id="loginBtn" class="btn btn-primary btn-block" onclick="handleLogin()">Iniciar sesion</button>
+        <input type="password" id="passwordInput" class="input" placeholder="Contraseña" autocomplete="current-password">
+        <button id="loginBtn" class="btn btn-primary btn-block" onclick="handleLogin()">Iniciar sesión</button>
       </div>
       <div id="loginError" class="error-msg hidden mt-8"></div>
       <p class="text-muted mt-16" style="font-size:0.8rem;">Crea un usuario en Firebase Auth para acceder.</p>
@@ -56,7 +56,7 @@
         <div class="section">
           <h3>Agregar sello</h3>
           <div class="input-group">
-            <input type="tel" id="adminPhoneInput" class="input" placeholder="Buscar por telefono..." inputmode="numeric">
+            <input type="tel" id="adminPhoneInput" class="input" placeholder="Buscar por teléfono..." inputmode="numeric">
             <button id="adminSearchBtn" class="btn btn-primary" onclick="adminSearchClient()">Buscar</button>
           </div>
         </div>
@@ -94,7 +94,7 @@
         <div class="section">
           <h3>Promociones</h3>
           <div id="promosList" class="mb-16"></div>
-          <button class="btn btn-outline btn-block" onclick="openPromoModal()">+ Nueva promocion</button>
+          <button class="btn btn-outline btn-block" onclick="openPromoModal()">+ Nueva promoción</button>
         </div>
       </div>
     </div>
@@ -114,13 +114,13 @@
   <div id="promoModalOverlay" class="modal-overlay">
     <div class="modal">
       <div class="modal-handle"></div>
-      <h3>Nueva promocion</h3>
+      <h3>Nueva promoción</h3>
       <div class="input-group vertical gap-8">
         <input type="text" id="promoName" class="input" placeholder="Nombre (ej: Tarjeta de Batidos)">
         <input type="number" id="promoStamps" class="input" placeholder="Sellos necesarios (ej: 10)" min="1" max="50">
         <input type="text" id="promoReward" class="input" placeholder="Recompensa (ej: Batido gratis)">
         <input type="text" id="promoIcon" class="input" placeholder="Icono emoji (ej: 🥤)" maxlength="2">
-        <button class="btn btn-primary btn-block" onclick="createPromotion()">Crear promocion</button>
+        <button class="btn btn-primary btn-block" onclick="createPromotion()">Crear promoción</button>
         <button class="btn btn-outline btn-block" onclick="closePromoModal()">Cancelar</button>
       </div>
     </div>

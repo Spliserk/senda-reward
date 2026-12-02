@@ -77,16 +77,16 @@
     } catch (err) {
       const messages = {
         'auth/user-not-found': 'Usuario no encontrado',
-        'auth/wrong-password': 'Contrasena incorrecta',
-        'auth/invalid-email': 'Correo invalido',
-        'auth/invalid-credential': 'Credenciales invalidas',
+        'auth/wrong-password': 'Contraseña incorrecta',
+        'auth/invalid-email': 'Correo inválido',
+        'auth/invalid-credential': 'Credenciales inválidas',
         'auth/too-many-requests': 'Demasiados intentos. Espera un momento.'
       };
-      loginError.textContent = messages[err.code] || 'Error al iniciar sesion';
+      loginError.textContent = messages[err.code] || 'Error al iniciar sesión';
       loginError.classList.remove('hidden');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Iniciar sesion';
+      btn.textContent = 'Iniciar sesión';
     }
   };
 
@@ -120,7 +120,7 @@
     if (!raw) return;
 
     const phone = normalizePhone(raw);
-    if (phone.length < 10) return showToast('Numero invalido', 'error');
+    if (phone.length < 10) return showToast('Número inválido', 'error');
 
     currentSearchPhone = phone;
     const btn = document.getElementById('adminSearchBtn');
@@ -143,7 +143,7 @@
       }
     } catch (err) {
       console.error(err);
-      showToast('Error de conexion', 'error');
+      showToast('Error de conexión', 'error');
     } finally {
       btn.disabled = false;
       btn.textContent = 'Buscar';
@@ -221,6 +221,12 @@
   window.addStamp = async function (cardId, clientId) {
     try {
       const cardRef = db.collection('cards').doc(cardId);
+
+      const promoSnap = await db.collection('promotions')
+        .where('active', '==', true)
+        .limit(1)
+        .get();
+
       await db.runTransaction(async tx => {
         const doc = await tx.get(cardRef);
         if (!doc.exists) throw new Error('Tarjeta no encontrada');
@@ -251,11 +257,6 @@
             earnedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
 
-          const promoSnap = await db.collection('promotions')
-            .where('active', '==', true)
-            .limit(1)
-            .get();
-
           if (!promoSnap.empty) {
             const promo = promoSnap.docs[0].data();
             const newCardRef = db.collection('cards').doc();
@@ -274,7 +275,7 @@
         }
       });
 
-      showToast('Sello agregado!', 'success');
+      showToast('¡Sello agregado!', 'success');
 
       const snap = await db.collection('clients').doc(clientId).get();
       if (snap.exists) {
@@ -318,7 +319,7 @@
         });
       }
 
-      showToast('Cliente registrado!', 'success');
+      showToast('¡Cliente registrado!', 'success');
       document.getElementById('newClientSection').classList.add('hidden');
 
       const client = { id: clientRef.id, name, phone: currentSearchPhone };
@@ -457,7 +458,7 @@
         redeemed: true,
         redeemedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      showToast('Recompensa canjeada!', 'success');
+      showToast('¡Recompensa canjeada!', 'success');
       loadPendingRewards();
     } catch (err) {
       console.error(err);
@@ -481,12 +482,12 @@
         active: true,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      showToast('Promocion creada!', 'success');
+      showToast('¡Promoción creada!', 'success');
       closePromoModal();
       loadPromotions();
     } catch (err) {
       console.error(err);
-      showToast('Error al crear promocion', 'error');
+      showToast('Error al crear promoción', 'error');
     }
   };
 

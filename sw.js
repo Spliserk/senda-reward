@@ -1,4 +1,4 @@
-const CACHE_NAME = 'senda-reward-v1';
+const CACHE_NAME = 'senda-reward-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -37,13 +37,12 @@ self.addEventListener('fetch', e => {
   }
 
   e.respondWith(
-    caches.match(e.request).then(cached => {
-      const fetched = fetch(e.request).then(response => {
+    fetch(e.request)
+      .then(response => {
         const clone = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(e.request, clone));
         return response;
-      }).catch(() => cached);
-      return cached || fetched;
-    })
+      })
+      .catch(() => caches.match(e.request))
   );
 });

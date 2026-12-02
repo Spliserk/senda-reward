@@ -360,8 +360,7 @@
       const cardsSnap = await db.collection('cards').where('status', '==', 'active').get();
       const cardsByClient = {};
       cardsSnap.docs.forEach(d => {
-        const data = d.data();
-        cardsByClient[data.clientId] = data;
+        cardsByClient[d.data().clientId] = { id: d.id, ...d.data() };
       });
 
       container.innerHTML = clients.map(c => {
@@ -370,12 +369,16 @@
         if (card) {
           const stamps = card.stamps || 0;
           const max = card.stampsRequired || 10;
-          actionHTML = `<div class="client-stamps">${stamps}/${max}</div>`;
+          actionHTML = `
+            <div class="client-stamps">${stamps}/${max}</div>
+            <button class="promo-action-btn danger" onclick="event.stopPropagation();confirmDeleteCard('${card.id}')" title="Quitar tarjeta">
+              <svg viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>`;
         } else {
-          actionHTML = `<button class="btn btn-sm btn-primary" onclick="assignCard('${c.id}')">Dar tarjeta</button>`;
+          actionHTML = `<button class="btn btn-sm btn-primary" onclick="event.stopPropagation();assignCard('${c.id}')">Dar tarjeta</button>`;
         }
         return `
-          <div class="client-row">
+          <div class="client-row" onclick="goToClientStamp('${c.id}')" style="cursor:pointer">
             <div class="client-avatar">${c.name.charAt(0).toUpperCase()}</div>
             <div class="client-info">
               <div class="client-name">${c.name}</div>
@@ -592,6 +595,23 @@
     }
   }
 
+  // --- Navigate to stamp view for a client ---
+  window.goToClientStamp = async function (clientId) {
+    const client = allClients.find(c => c.id === clientId);
+    if (!client) {
+      const snap = await db.collection('clients').doc(clientId).get();
+      if (!snap.exists) return;
+      await showClientStampView({ id: snap.id, ...snap.data() });
+    } else {
+      await showClientStampView(client);
+    }
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelector('[data-tab="stamp"]').classList.add('active');
+    document.getElementById('tab-stamp').classList.add('active');
+    searchInput.value = client ? client.name : '';
+  };
+
   // --- Assign card to client ---
   window.assignCard = async function (clientId) {
     try {
@@ -632,6 +652,8 @@
       await db.collection('cards').doc(cardId).delete();
       showToast('Tarjeta eliminada', 'success');
       document.getElementById('searchResult').classList.add('hidden');
+      const clientsTab = document.querySelector('[data-tab="clients"]');
+      if (clientsTab && clientsTab.classList.contains('active')) loadClients();
     } catch (err) {
       console.error(err);
       showToast('Error al eliminar tarjeta', 'error');

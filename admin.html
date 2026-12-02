@@ -55,26 +55,13 @@
       <div class="page">
         <div class="section">
           <h3>Agregar sello</h3>
-          <div class="input-group">
-            <input type="tel" id="adminPhoneInput" class="input" placeholder="Buscar por teléfono..." inputmode="numeric">
-            <button id="adminSearchBtn" class="btn btn-primary" onclick="adminSearchClient()">Buscar</button>
+          <div class="search-filter-wrap">
+            <input type="text" id="adminSearchInput" class="input" placeholder="Buscar cliente por nombre..." autocomplete="off">
+            <div id="searchDropdown" class="search-dropdown hidden"></div>
           </div>
         </div>
 
         <div id="searchResult" class="hidden"></div>
-
-        <div id="newClientSection" class="hidden">
-          <div class="section">
-            <div class="card">
-              <h4 class="mb-8">Registrar nuevo cliente</h4>
-              <p class="text-muted mb-16" style="font-size:0.85rem;" id="newClientPhone"></p>
-              <div class="input-group vertical gap-8">
-                <input type="text" id="newClientName" class="input" placeholder="Nombre del cliente">
-                <button class="btn btn-primary btn-block" onclick="registerNewClient()">Registrar cliente</button>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -95,6 +82,19 @@
           <h3>Promociones</h3>
           <div id="promosList" class="mb-16"></div>
           <button class="btn btn-outline btn-block" onclick="openPromoModal()">+ Nueva promoción</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm Modal -->
+    <div id="confirmModalOverlay" class="modal-overlay">
+      <div class="modal">
+        <div class="modal-handle"></div>
+        <h3 id="confirmTitle">Confirmar</h3>
+        <p id="confirmMessage" class="text-muted mb-16"></p>
+        <div class="input-group vertical gap-8">
+          <button id="confirmBtn" class="btn btn-primary btn-block">Confirmar</button>
+          <button class="btn btn-outline btn-block" onclick="closeConfirmModal()">Cancelar</button>
         </div>
       </div>
     </div>

@@ -9,7 +9,8 @@
   const demoBanner = document.getElementById('demoBanner');
   const loginError = document.getElementById('loginError');
 
-  let currentSearchPhone = '';
+  let allClients = [];
+  let searchDebounce = null;
 
   // --- Tabs ---
   document.querySelectorAll('.tab').forEach(tab => {
@@ -25,8 +26,22 @@
     });
   });
 
-  document.getElementById('adminPhoneInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter') adminSearchClient();
+  const searchInput = document.getElementById('adminSearchInput');
+  const searchDropdown = document.getElementById('searchDropdown');
+
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => filterClients(searchInput.value.trim()), 200);
+  });
+
+  searchInput.addEventListener('focus', () => {
+    if (searchInput.value.trim().length > 0) filterClients(searchInput.value.trim());
+  });
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.search-filter-wrap')) {
+      searchDropdown.classList.add('hidden');
+    }
   });
 
   document.getElementById('passwordInput').addEventListener('keydown', e => {
@@ -57,6 +72,7 @@
       dashboard.classList.remove('hidden');
       logoutBtn.classList.remove('hidden');
       ensureDefaultPromotion();
+      loadAllClients();
     } else {
       loginSection.classList.remove('hidden');
       dashboard.classList.add('hidden');
@@ -131,44 +147,55 @@
     }
   }
 
-  // --- Search client ---
-  window.adminSearchClient = async function () {
-    const raw = document.getElementById('adminPhoneInput').value.trim();
-    if (!raw) return;
-
-    const phone = normalizePhone(raw);
-    if (phone.length < 10) return showToast('Número inválido', 'error');
-
-    currentSearchPhone = phone;
-    const btn = document.getElementById('adminSearchBtn');
-    btn.disabled = true;
-    btn.textContent = 'Buscando...';
-
+  // --- Load all clients for filtering ---
+  async function loadAllClients() {
     try {
-      const snap = await db.collection('clients').where('phone', '==', phone).get();
-
-      if (snap.empty) {
-        document.getElementById('searchResult').classList.add('hidden');
-        document.getElementById('newClientSection').classList.remove('hidden');
-        document.getElementById('newClientPhone').textContent = `Telefono: ${formatPhone(phone)}`;
-        document.getElementById('newClientName').value = '';
-        document.getElementById('newClientName').focus();
-      } else {
-        document.getElementById('newClientSection').classList.add('hidden');
-        const client = { id: snap.docs[0].id, ...snap.docs[0].data() };
-        await showClientStampView(client);
-      }
-    } catch (err) {
-      console.error(err);
-      showToast('Error de conexión', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Buscar';
+      const snap = await db.collection('clients').orderBy('name').get();
+      allClients = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) {
+      console.error('Error loading clients:', e);
     }
+  }
+
+  // --- Filter clients by name ---
+  function filterClients(query) {
+    if (!query || query.length < 1) {
+      searchDropdown.classList.add('hidden');
+      return;
+    }
+
+    const q = query.toLowerCase();
+    const matches = allClients.filter(c =>
+      c.name && c.name.toLowerCase().includes(q)
+    );
+
+    if (matches.length === 0) {
+      searchDropdown.innerHTML = '<div class="search-dropdown-empty">No se encontraron clientes</div>';
+    } else {
+      searchDropdown.innerHTML = matches.map(c => `
+        <div class="search-dropdown-item" onclick="selectClient('${c.id}')">
+          <div class="client-avatar">${c.name.charAt(0).toUpperCase()}</div>
+          <div>
+            <div class="client-name">${c.name}</div>
+            <div class="client-phone">${formatPhone(c.phone)}</div>
+          </div>
+        </div>`).join('');
+    }
+    searchDropdown.classList.remove('hidden');
+  }
+
+  // --- Select client from dropdown ---
+  window.selectClient = async function (clientId) {
+    searchDropdown.classList.add('hidden');
+    const client = allClients.find(c => c.id === clientId);
+    if (!client) return;
+    searchInput.value = client.name;
+    await showClientStampView(client);
   };
 
   // --- Show client stamp view ---
   async function showClientStampView(client) {
+    currentViewClient = client;
     const container = document.getElementById('searchResult');
 
     const cardsSnap = await db.collection('cards')
@@ -199,6 +226,8 @@
     container.classList.remove('hidden');
   }
 
+  let currentViewClient = null;
+
   function renderAdminStampCard(card) {
     const stamps = card.stamps || 0;
     const max = card.stampsRequired || 10;
@@ -228,10 +257,15 @@
         </div>
         <span class="stamp-progress-text">${stamps}/${max}</span>
       </div>
-      ${isComplete
-        ? `<div class="stamp-message reward-ready">🎁 Tarjeta completa</div>`
-        : `<button class="add-stamp-btn" onclick="addStamp('${card.id}', '${card.clientId}')" title="Agregar sello">+</button>`
-      }`;
+      <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px">
+        ${isComplete
+          ? `<div class="stamp-message reward-ready" style="margin:0">🎁 Tarjeta completa</div>`
+          : `<button class="add-stamp-btn" onclick="addStamp('${card.id}', '${card.clientId}')" title="Agregar sello">+</button>`
+        }
+        <button class="promo-action-btn danger" onclick="confirmDeleteCard('${card.id}')" title="Eliminar tarjeta" style="flex-shrink:0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+      </div>`;
   }
 
   // --- Add stamp ---
@@ -304,48 +338,6 @@
     }
   };
 
-  // --- Register new client ---
-  window.registerNewClient = async function () {
-    const name = document.getElementById('newClientName').value.trim();
-    if (!name) return showToast('Ingresa el nombre del cliente', 'error');
-
-    try {
-      const clientRef = await db.collection('clients').add({
-        name: name,
-        phone: currentSearchPhone,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-
-      const promoSnap = await db.collection('promotions')
-        .where('active', '==', true)
-        .limit(1)
-        .get();
-
-      if (!promoSnap.empty) {
-        const promo = promoSnap.docs[0].data();
-        await db.collection('cards').add({
-          clientId: clientRef.id,
-          promotionId: promoSnap.docs[0].id,
-          promotionName: promo.name,
-          stamps: 0,
-          stampsRequired: promo.stampsRequired,
-          reward: promo.reward,
-          icon: promo.icon || '\u{1F964}',
-          status: 'active',
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-      }
-
-      showToast('¡Cliente registrado!', 'success');
-      document.getElementById('newClientSection').classList.add('hidden');
-
-      const client = { id: clientRef.id, name, phone: currentSearchPhone };
-      await showClientStampView(client);
-    } catch (err) {
-      console.error(err);
-      showToast('Error al registrar cliente', 'error');
-    }
-  };
 
   // --- Load clients ---
   async function loadClients() {
@@ -409,6 +401,10 @@
 
       container.innerHTML = snap.docs.map(d => {
         const p = d.data();
+        const toggleIcon = p.active
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>';
+        const toggleTitle = p.active ? 'Desactivar' : 'Activar';
         return `
           <div class="promo-card">
             <div class="promo-icon-big">${p.icon || '🎁'}</div>
@@ -417,6 +413,12 @@
               <div class="promo-desc">${p.stampsRequired} sellos → ${p.reward}</div>
             </div>
             <span class="promo-badge ${p.active ? '' : 'inactive'}">${p.active ? 'Activa' : 'Inactiva'}</span>
+            <div class="promo-actions">
+              <button class="promo-action-btn" onclick="togglePromotion('${d.id}', ${p.active})" title="${toggleTitle}">${toggleIcon}</button>
+              <button class="promo-action-btn danger" onclick="confirmDeletePromo('${d.id}', '${p.name.replace(/'/g, "\\'")}')" title="Eliminar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
           </div>`;
       }).join('');
     } catch (err) {
@@ -507,6 +509,93 @@
       showToast('Error al crear promoción', 'error');
     }
   };
+
+  // --- Toggle promotion ---
+  window.togglePromotion = async function (promoId, currentlyActive) {
+    try {
+      await db.collection('promotions').doc(promoId).update({
+        active: !currentlyActive
+      });
+      showToast(currentlyActive ? 'Promoción desactivada' : 'Promoción activada', 'success');
+      loadPromotions();
+    } catch (err) {
+      console.error(err);
+      showToast('Error al actualizar', 'error');
+    }
+  };
+
+  // --- Confirm modal ---
+  let confirmCallback = null;
+
+  window.confirmDeletePromo = function (promoId, promoName) {
+    openConfirmModal(
+      'Eliminar promoción',
+      `¿Eliminar "${promoName}"? Las tarjetas activas de esta promoción no se eliminarán.`,
+      'Eliminar',
+      true,
+      () => deletePromotion(promoId)
+    );
+  };
+
+  window.confirmDeleteCard = function (cardId) {
+    const name = currentViewClient ? currentViewClient.name : 'este cliente';
+    openConfirmModal(
+      'Eliminar tarjeta',
+      `¿Eliminar la tarjeta activa de ${name}? Esta acción no se puede deshacer.`,
+      'Eliminar',
+      true,
+      () => deleteCard(cardId)
+    );
+  };
+
+  function openConfirmModal(title, message, btnText, isDanger, callback) {
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmMessage').textContent = message;
+    const btn = document.getElementById('confirmBtn');
+    btn.textContent = btnText;
+    btn.className = `btn btn-block ${isDanger ? 'btn-danger' : 'btn-primary'}`;
+    confirmCallback = callback;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      await confirmCallback();
+      btn.disabled = false;
+      closeConfirmModal();
+    };
+    document.getElementById('confirmModalOverlay').classList.add('active');
+  }
+
+  window.closeConfirmModal = function () {
+    document.getElementById('confirmModalOverlay').classList.remove('active');
+    confirmCallback = null;
+  };
+
+  document.getElementById('confirmModalOverlay').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeConfirmModal();
+  });
+
+  // --- Delete promotion ---
+  async function deletePromotion(promoId) {
+    try {
+      await db.collection('promotions').doc(promoId).delete();
+      showToast('Promoción eliminada', 'success');
+      loadPromotions();
+    } catch (err) {
+      console.error(err);
+      showToast('Error al eliminar', 'error');
+    }
+  }
+
+  // --- Delete card ---
+  async function deleteCard(cardId) {
+    try {
+      await db.collection('cards').doc(cardId).delete();
+      showToast('Tarjeta eliminada', 'success');
+      document.getElementById('searchResult').classList.add('hidden');
+    } catch (err) {
+      console.error(err);
+      showToast('Error al eliminar tarjeta', 'error');
+    }
+  }
 
   // --- Modal ---
   window.openPromoModal = function () {

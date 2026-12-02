@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#6B8E5E">
+  <title>Admin - Senda Reward</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="img/logo.png">
+  <link rel="apple-touch-icon" href="img/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="demoBanner" class="demo-banner hidden">Modo demo — Configura Firebase para datos reales</div>
+
+  <header class="header">
+    <a href="index.html" class="header-back" aria-label="Volver">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <div class="header-brand">
+      <img src="img/logo.png" alt="" class="header-logo">
+      <span>Senda Admin</span>
+    </div>
+    <div class="header-right">
+      <button id="logoutBtn" class="btn btn-sm btn-outline hidden" onclick="handleLogout()">Salir</button>
+    </div>
+  </header>
+
+  <!-- Login -->
+  <section id="loginSection">
+    <div class="login-card">
+      <h2>Acceso Administrador</h2>
+      <div class="input-group vertical gap-8">
+        <input type="email" id="emailInput" class="input" placeholder="correo@ejemplo.com" autocomplete="email">
+        <input type="password" id="passwordInput" class="input" placeholder="Contrasena" autocomplete="current-password">
+        <button id="loginBtn" class="btn btn-primary btn-block" onclick="handleLogin()">Iniciar sesion</button>
+      </div>
+      <div id="loginError" class="error-msg hidden mt-8"></div>
+      <p class="text-muted mt-16" style="font-size:0.8rem;">Crea un usuario en Firebase Auth para acceder.</p>
+    </div>
+  </section>
+
+  <!-- Admin Dashboard -->
+  <section id="adminDashboard" class="hidden">
+    <nav class="tabs">
+      <button class="tab active" data-tab="stamp">Sellar</button>
+      <button class="tab" data-tab="clients">Clientes</button>
+      <button class="tab" data-tab="promos">Promos</button>
+      <button class="tab" data-tab="rewards">Canjear</button>
+    </nav>
+
+    <!-- Tab: Stamp -->
+    <div id="tab-stamp" class="tab-content active">
+      <div class="page">
+        <div class="section">
+          <h3>Agregar sello</h3>
+          <div class="input-group">
+            <input type="tel" id="adminPhoneInput" class="input" placeholder="Buscar por telefono..." inputmode="numeric">
+            <button id="adminSearchBtn" class="btn btn-primary" onclick="adminSearchClient()">Buscar</button>
+          </div>
+        </div>
+
+        <div id="searchResult" class="hidden"></div>
+
+        <div id="newClientSection" class="hidden">
+          <div class="section">
+            <div class="card">
+              <h4 class="mb-8">Registrar nuevo cliente</h4>
+              <p class="text-muted mb-16" style="font-size:0.85rem;" id="newClientPhone"></p>
+              <div class="input-group vertical gap-8">
+                <input type="text" id="newClientName" class="input" placeholder="Nombre del cliente">
+                <button class="btn btn-primary btn-block" onclick="registerNewClient()">Registrar cliente</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Clients -->
+    <div id="tab-clients" class="tab-content">
+      <div class="page">
+        <div class="section">
+          <h3>Clientes registrados</h3>
+          <div id="clientsList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Promos -->
+    <div id="tab-promos" class="tab-content">
+      <div class="page">
+        <div class="section">
+          <h3>Promociones</h3>
+          <div id="promosList" class="mb-16"></div>
+          <button class="btn btn-outline btn-block" onclick="openPromoModal()">+ Nueva promocion</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Rewards -->
+    <div id="tab-rewards" class="tab-content">
+      <div class="page">
+        <div class="section">
+          <h3>Recompensas pendientes</h3>
+          <div id="pendingRewardsList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modal: New Promo -->
+  <div id="promoModalOverlay" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-handle"></div>
+      <h3>Nueva promocion</h3>
+      <div class="input-group vertical gap-8">
+        <input type="text" id="promoName" class="input" placeholder="Nombre (ej: Tarjeta de Batidos)">
+        <input type="number" id="promoStamps" class="input" placeholder="Sellos necesarios (ej: 10)" min="1" max="50">
+        <input type="text" id="promoReward" class="input" placeholder="Recompensa (ej: Batido gratis)">
+        <input type="text" id="promoIcon" class="input" placeholder="Icono emoji (ej: 🥤)" maxlength="2">
+        <button class="btn btn-primary btn-block" onclick="createPromotion()">Crear promocion</button>
+        <button class="btn btn-outline btn-block" onclick="closePromoModal()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "Senda Reward",
+  "short_name": "Senda",
+  "description": "Tu fidelidad tiene premio — Programa de recompensas digital",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAFAF7",
+  "theme_color": "#6B8E5E",
+  "categories": ["business", "lifestyle"],
+  "icons": [
+    {
+      "src": "img/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

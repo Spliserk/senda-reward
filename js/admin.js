@@ -200,15 +200,17 @@
 
     const cardsSnap = await db.collection('cards')
       .where('clientId', '==', client.id)
-      .where('status', '==', 'active')
       .get();
 
+    const cards = cardsSnap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter(c => c.status === 'active' || c.status === 'completed');
+
     let cardHTML = '';
-    if (cardsSnap.empty) {
-      cardHTML = '<p class="text-muted">Sin tarjeta activa</p>';
+    if (cards.length === 0) {
+      cardHTML = '<p class="text-muted">Sin tarjetas</p>';
     } else {
-      const card = { id: cardsSnap.docs[0].id, ...cardsSnap.docs[0].data() };
-      cardHTML = renderAdminStampCard(card);
+      cardHTML = cards.map(card => renderAdminStampCard(card)).join('');
     }
 
     container.innerHTML = `
@@ -221,6 +223,7 @@
           </div>
         </div>
         ${cardHTML}
+        <button class="btn btn-sm btn-primary" onclick="assignCard('${client.id}')" style="margin-top:12px;width:100%">+ Dar tarjeta</button>
       </div>`;
 
     container.classList.remove('hidden');
@@ -250,21 +253,28 @@
     const pct = Math.round((stamps / max) * 100);
 
     return `
-      <div class="stamp-grid" style="margin:16px 0">${stampsHTML}</div>
-      <div class="stamp-progress mb-8">
-        <div class="stamp-progress-bar">
-          <div class="stamp-progress-fill" style="width:${pct}%"></div>
+      <div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:12px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="font-size:1.3rem">${card.icon || '🎁'}</span>
+          <span style="font-weight:600;font-size:0.95rem">${card.promotionName || 'Tarjeta'}</span>
+          ${isComplete ? '<span class="promo-badge" style="margin-left:auto;background:var(--success);color:#fff;font-size:0.7rem">Canjeable</span>' : ''}
         </div>
-        <span class="stamp-progress-text">${stamps}/${max}</span>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px">
-        ${isComplete
-          ? `<div class="stamp-message reward-ready" style="margin:0">🎁 Tarjeta completa</div>`
-          : `<button class="add-stamp-btn" onclick="addStamp('${card.id}', '${card.clientId}')" title="Agregar sello">+</button>`
-        }
-        <button class="promo-action-btn danger" onclick="confirmDeleteCard('${card.id}')" title="Eliminar tarjeta" style="flex-shrink:0">
-          <svg viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-        </button>
+        <div class="stamp-grid">${stampsHTML}</div>
+        <div class="stamp-progress mb-8" style="margin-top:8px">
+          <div class="stamp-progress-bar">
+            <div class="stamp-progress-fill" style="width:${pct}%"></div>
+          </div>
+          <span class="stamp-progress-text">${stamps}/${max}</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px">
+          ${isComplete
+            ? `<div class="stamp-message reward-ready" style="margin:0">\u{1F381} Pendiente de canjear</div>`
+            : `<button class="add-stamp-btn" onclick="addStamp('${card.id}', '${card.clientId}')" title="Agregar sello">+</button>`
+          }
+          <button class="promo-action-btn danger" onclick="confirmDeleteCard('${card.id}')" title="Eliminar tarjeta" style="flex-shrink:0">
+            <svg viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
       </div>`;
   }
 
@@ -272,11 +282,6 @@
   window.addStamp = async function (cardId, clientId) {
     try {
       const cardRef = db.collection('cards').doc(cardId);
-
-      const promoSnap = await db.collection('promotions')
-        .where('active', '==', true)
-        .limit(1)
-        .get();
 
       await db.runTransaction(async tx => {
         const doc = await tx.get(cardRef);
@@ -307,22 +312,6 @@
             redeemed: false,
             earnedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
-
-          if (!promoSnap.empty) {
-            const promo = promoSnap.docs[0].data();
-            const newCardRef = db.collection('cards').doc();
-            tx.set(newCardRef, {
-              clientId: clientId,
-              promotionId: promoSnap.docs[0].id,
-              promotionName: promo.name,
-              stamps: 0,
-              stampsRequired: promo.stampsRequired,
-              reward: promo.reward,
-              icon: promo.icon || '\u{1F964}',
-              status: 'active',
-              createdAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-          }
         }
       });
 
@@ -357,26 +346,21 @@
 
       const clients = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-      const cardsSnap = await db.collection('cards').where('status', '==', 'active').get();
+      const cardsSnap = await db.collection('cards')
+        .where('status', 'in', ['active', 'completed']).get();
       const cardsByClient = {};
       cardsSnap.docs.forEach(d => {
-        cardsByClient[d.data().clientId] = { id: d.id, ...d.data() };
+        const cid = d.data().clientId;
+        if (!cardsByClient[cid]) cardsByClient[cid] = [];
+        cardsByClient[cid].push({ id: d.id, ...d.data() });
       });
 
       container.innerHTML = clients.map(c => {
-        const card = cardsByClient[c.id];
-        let actionHTML;
-        if (card) {
-          const stamps = card.stamps || 0;
-          const max = card.stampsRequired || 10;
-          actionHTML = `
-            <div class="client-stamps">${stamps}/${max}</div>
-            <button class="promo-action-btn danger" onclick="event.stopPropagation();confirmDeleteCard('${card.id}')" title="Quitar tarjeta">
-              <svg viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </button>`;
-        } else {
-          actionHTML = `<button class="btn btn-sm btn-primary" onclick="event.stopPropagation();assignCard('${c.id}')">Dar tarjeta</button>`;
-        }
+        const cards = cardsByClient[c.id] || [];
+        const count = cards.length;
+        const infoHTML = count > 0
+          ? `<div class="client-stamps">${count} tarjeta${count > 1 ? 's' : ''}</div>`
+          : '';
         return `
           <div class="client-row" onclick="goToClientStamp('${c.id}')" style="cursor:pointer">
             <div class="client-avatar">${c.name.charAt(0).toUpperCase()}</div>
@@ -384,7 +368,8 @@
               <div class="client-name">${c.name}</div>
               <div class="client-phone">${formatPhone(c.phone)}</div>
             </div>
-            ${actionHTML}
+            ${infoHTML}
+            <button class="btn btn-sm btn-primary" onclick="event.stopPropagation();assignCard('${c.id}')" style="flex-shrink:0">+ Tarjeta</button>
           </div>`;
       }).join('');
     } catch (err) {
@@ -483,11 +468,22 @@
   // --- Redeem reward ---
   window.redeemReward = async function (rewardId) {
     try {
+      const rewardDoc = await db.collection('rewards').doc(rewardId).get();
+      const rewardData = rewardDoc.data();
+
       await db.collection('rewards').doc(rewardId).update({
         redeemed: true,
         redeemedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      showToast('¡Recompensa canjeada!', 'success');
+
+      if (rewardData.cardId) {
+        await db.collection('cards').doc(rewardData.cardId).update({
+          status: 'redeemed',
+          redeemedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }
+
+      showToast('\u{00A1}Recompensa canjeada!', 'success');
       loadPendingRewards();
     } catch (err) {
       console.error(err);
@@ -615,43 +611,89 @@
   // --- Assign card to client ---
   window.assignCard = async function (clientId) {
     try {
-      const promoSnap = await db.collection('promotions')
-        .where('active', '==', true)
-        .limit(1)
-        .get();
+      const [promoSnap, existingCards] = await Promise.all([
+        db.collection('promotions').where('active', '==', true).get(),
+        db.collection('cards').where('clientId', '==', clientId)
+          .where('status', '==', 'active').get()
+      ]);
 
       if (promoSnap.empty) {
         showToast('No hay promociones activas', 'error');
         return;
       }
 
-      const promo = promoSnap.docs[0].data();
-      await db.collection('cards').add({
-        clientId: clientId,
-        promotionId: promoSnap.docs[0].id,
-        promotionName: promo.name,
-        stamps: 0,
-        stampsRequired: promo.stampsRequired,
-        reward: promo.reward,
-        icon: promo.icon || '\u{1F964}',
-        status: 'active',
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      const existingPromoIds = new Set(existingCards.docs.map(d => d.data().promotionId));
+      const available = promoSnap.docs.filter(d => !existingPromoIds.has(d.id));
 
-      showToast('Tarjeta asignada', 'success');
-      loadClients();
+      if (available.length === 0) {
+        showToast('Ya tiene tarjeta de todas las promociones activas', 'info');
+        return;
+      }
+
+      if (available.length === 1) {
+        await createCardForClient(clientId, available[0].id, available[0].data());
+        return;
+      }
+
+      const listHTML = available.map(d => {
+        const p = d.data();
+        return `<button class="promo-pick-item" onclick="pickPromoForCard('${clientId}','${d.id}')">
+          <span style="font-size:1.3rem">${p.icon || '🎁'}</span>
+          <div><div style="font-weight:600">${p.name}</div><div class="text-muted" style="font-size:0.8rem">${p.stampsRequired} sellos → ${p.reward}</div></div>
+        </button>`;
+      }).join('');
+
+      openConfirmModal('Elegir promoción', '', '', false, null);
+      document.getElementById('confirmMessage').innerHTML = `<div class="promo-pick-list">${listHTML}</div>`;
+      document.getElementById('confirmBtn').classList.add('hidden');
     } catch (err) {
       console.error(err);
       showToast('Error al asignar tarjeta', 'error');
     }
   };
 
+  window.pickPromoForCard = async function (clientId, promoId) {
+    closeConfirmModal();
+    document.getElementById('confirmBtn').classList.remove('hidden');
+    try {
+      const promoDoc = await db.collection('promotions').doc(promoId).get();
+      if (!promoDoc.exists) return;
+      await createCardForClient(clientId, promoId, promoDoc.data());
+    } catch (err) {
+      console.error(err);
+      showToast('Error al asignar tarjeta', 'error');
+    }
+  };
+
+  async function createCardForClient(clientId, promoId, promo) {
+    await db.collection('cards').add({
+      clientId: clientId,
+      promotionId: promoId,
+      promotionName: promo.name,
+      stamps: 0,
+      stampsRequired: promo.stampsRequired,
+      reward: promo.reward,
+      icon: promo.icon || '\u{1F964}',
+      status: 'active',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    showToast('Tarjeta asignada', 'success');
+    loadClients();
+    if (currentViewClient && currentViewClient.id === clientId) {
+      await showClientStampView(currentViewClient);
+    }
+  }
+
   // --- Delete card ---
   async function deleteCard(cardId) {
     try {
       await db.collection('cards').doc(cardId).delete();
       showToast('Tarjeta eliminada', 'success');
-      document.getElementById('searchResult').classList.add('hidden');
+      if (currentViewClient) {
+        await showClientStampView(currentViewClient);
+      } else {
+        document.getElementById('searchResult').classList.add('hidden');
+      }
       const clientsTab = document.querySelector('[data-tab="clients"]');
       if (clientsTab && clientsTab.classList.contains('active')) loadClients();
     } catch (err) {

@@ -716,6 +716,31 @@ input { font: inherit; color: inherit; }
   font-size: 0.85rem;
 }
 
+/* --- Promo Picker --- */
+
+.promo-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.promo-pick-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s;
+}
+
+.promo-pick-item:hover {
+  border-color: var(--primary);
+}
+
 /* --- Modal --- */
 
 .modal-overlay {

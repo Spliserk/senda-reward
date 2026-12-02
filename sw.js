@@ -1,4 +1,4 @@
-const CACHE_NAME = 'senda-reward-v5';
+const CACHE_NAME = 'senda-reward-v6';
 const ASSETS = [
   './',
   './index.html',
